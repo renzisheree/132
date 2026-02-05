@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Lật Thẻ Thực Phẩm</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --card-color: #ffffff;
+            --match-color: #a8e6cf;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 20px;
+        }
+
+        .game-info {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+        }
+
+        /* Lưới thẻ bài */
+        .memory-game {
+            display: grid;
+            grid-template-columns: repeat(5, 100px);
+            grid-gap: 15px;
+            perspective: 1000px;
+            /* Tạo hiệu ứng 3D */
+        }
+
+        .card {
+            width: 100px;
+            height: 140px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+            cursor: pointer;
+        }
+
+        .card.flip {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .front {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .back {
+            background-color: var(--card-color);
+            transform: rotateY(180deg);
+            padding: 5px;
+            /* Add padding for image */
+            box-sizing: border-box;
+        }
+
+        .back img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .card-text {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #333;
+            text-transform: uppercase;
+            text-align: center;
+            word-wrap: break-word;
+            padding: 5px;
+        }
+
+        .matched .back {
+            background-color: var(--match-color);
+            border: 2px solid #57cc99;
+        }
+
+        button {
+            margin-top: 30px;
+            padding: 10px 25px;
+            font-size: 1rem;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #27ae60;
+        }
+
+        /* Responsive cho điện thoại */
+        @media (max-width: 600px) {
+            .memory-game {
+                grid-template-columns: repeat(4, 80px);
+            }
+
+            .card {
+                width: 80px;
+                height: 110px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🥦 Food Memory Game 🍓</h1>
+
+    <div class="game-info">
+        Lượt đi: <span id="moves">0</span> | Cặp đã tìm: <span id="matches">0</span>/10
+    </div>
+
+    <div class="memory-game" id="game-board">
+    </div>
+
+    <button onclick="resetGame()">Chơi lại</button>
+
+    <script>
+        const items = [
+            { name: 'lettuce', image: 'images/lettuce.jpeg' },
+            { name: 'cereal', image: 'images/cereal.jpeg' },
+            { name: 'chili', image: 'images/chilli.jpeg' },
+            { name: 'corn', image: 'images/corn.jpeg' },
+            { name: 'zucchini', image: 'images/zucchini.jpeg' },
+            { name: 'jam', image: 'images/jam.jpeg' },
+            { name: 'nuts', image: 'images/nut.jpeg' },
+            { name: 'olives', image: 'images/olives.jpeg' },
+            { name: 'strawberry', image: 'images/strawberry.jpeg' },
+            { name: 'broccoli', image: 'images/broccoli.jpeg' }
+        ];
+
+
+
+        let cards = [];
+        items.forEach(item => {
+            cards.push({ name: item.name, type: 'image', content: item.image });
+            cards.push({ name: item.name, type: 'text', content: item.name });
+        });
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let lockBoard = false;
+
+        const board = document.getElementById('game-board');
+        const movesDisplay = document.getElementById('moves');
+        const matchesDisplay = document.getElementById('matches');
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function createBoard() {
+            board.innerHTML = '';
+            const shuffledCards = shuffle(cards);
+            shuffledCards.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.name = item.name;
+
+                let contentHtml = '';
+                if (item.type === 'image') {
+                    contentHtml = `<img src="${item.content}" alt="${item.name}">`;
+                } else {
+                    contentHtml = `<div class="card-text">${item.name.toUpperCase()}</div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="card-face front">${index + 1}</div>
+                    <div class="card-face back">${contentHtml}</div>
+                `;
+                card.addEventListener('click', flipCard);
+                board.appendChild(card);
+            });
+        }
+
+        function flipCard() {
+            if (lockBoard) return;
+            if (this === flippedCards[0]) return;
+
+            this.classList.add('flip');
+            flippedCards.push(this);
+
+            if (flippedCards.length === 2) {
+                moves++;
+                movesDisplay.textContent = moves;
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            let isMatch = flippedCards[0].dataset.name === flippedCards[1].dataset.name;
+            isMatch ? disableCards() : unflipCards();
+        }
+
+        function disableCards() {
+            flippedCards[0].classList.add('matched');
+            flippedCards[1].classList.add('matched');
+            matchedPairs++;
+            matchesDisplay.textContent = matchedPairs;
+
+            if (matchedPairs === items.length) {
+                setTimeout(() => alert(`Chúc mừng! Bạn đã thắng sau ${moves} lượt!`), 500);
+            }
+            resetBoard();
+        }
+
+        function unflipCards() {
+            lockBoard = true;
+            setTimeout(() => {
+                flippedCards[0].classList.remove('flip');
+                flippedCards[1].classList.remove('flip');
+                resetBoard();
+            }, 1000);
+        }
+
+        function resetBoard() {
+            [flippedCards, lockBoard] = [[], false];
+        }
+
+        function resetGame() {
+            matchedPairs = 0;
+            moves = 0;
+            movesDisplay.textContent = 0;
+            matchesDisplay.textContent = 0;
+            createBoard();
+        }
+
+        // Khởi tạo game lần đầu
+        createBoard();
+    </script>
+</body>
+
+</html>
